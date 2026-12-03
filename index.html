@@ -355,12 +355,13 @@ if(cfg){
 }else sample();
 
 // ---- 表示の状態 ----
-// mode: 'm'=月、'mL'=月（大）、'w3'=3週、'w2'=2週＋詳細、'w1'=1週＋詳細。ws=週の始まり（日曜）、sel=選んだ日
-// 1週＋詳細は表示切替の順番に入れず、月・月（大）・3週でマスをタップしたときに開く。backMode=「戻る」（下の2番目のボタン）の行き先
-const MODES=['m','mL','w3','w2'],MODE_NAME={m:'月',mL:'月（大）',w3:'3週',w2:'2週＋詳細',w1:'1週＋詳細'};
+// mode: 'mL'=月（前後の月なし）、'w1'=1週＋詳細。ws=週の始まり（日曜）、sel=選んだ日
+// 12/3：家族の試用の結果、使う表示は「月」（もとの「月（大）」）と、マスのタップで開く「1週＋詳細」だけにした。表示切替はなくした。
+// もとの 'm'=月（前後の月のミニカレンダー付き）、'w3'=3週、'w2'=2週＋詳細 のコードは、しばらく残す（どこからも開かない）
+const HOME_MODE='mL',MODE_NAME={m:'月（前後の月つき）',mL:'月',w3:'3週',w2:'2週＋詳細',w1:'1週＋詳細'};
 const isMonth=()=>mode==='m'||mode==='mL';
 const sunday=d=>addD(d,-d.getDay());
-let mode='m',ws=sunday(T),sel=T,backMode='m';
+let mode=HOME_MODE,ws=sunday(T),sel=T,backMode=HOME_MODE;
 function range(){
   if(isMonth()){const f=view,s=sunday(f),l=new Date(f.getFullYear(),f.getMonth()+1,0);return [s,addD(l,6-l.getDay())]}
   if(mode==='w3')return [ws,addD(ws,20)];
@@ -472,15 +473,16 @@ function render(){
       +`<div class="details">${detail(sel,'選んだ日',dh)}${detail(addD(sel,1),'次の日',dh)}</div>`;
   }
   g.innerHTML=html;
-  // 下のボタン：1週＋詳細では「前の日／戻る／＋予定を追加／次の日」、入力画面では「前の日／やめる／登録する／次の日」
+  // 下のボタン：月は「前／今日／＋予定を追加／次」、1週＋詳細は「前の日／戻る／＋予定を追加／次の日」、
+  // 入力画面は「前の日／やめる／登録する／次の日」
   const w1=mode==='w1';
   $('paper').classList.toggle('adding',adding);
   $('bPrev').textContent=w1||adding?'◀ 前の日':'◀ 前';
   $('bToday').textContent=adding?'やめる':w1?'戻る':'今日';
-  $('bView').textContent=adding?(sending?'登録中…':'登録する'):w1?'＋ 予定を追加':'表示切替';
+  $('bView').textContent=adding?(sending?'登録中…':'登録する'):'＋ 予定を追加';
   $('bNext').textContent=w1||adding?'次の日 ▶':'次 ▶';
-  $('bView').classList.toggle('primary',w1||adding);
-  $('bView').classList.toggle('off',w1&&!adding&&!canAdd());
+  $('bView').classList.add('primary');
+  $('bView').classList.toggle('off',!adding&&!canAdd());
 }
 // 予定の追加が使えるか：接続先がない（サンプル）ときは試せるようにする
 const canAdd=()=>!cfg||ADD_OK;
@@ -591,6 +593,7 @@ async function submit(){
       EVS.set(j.ev.k,j.ev);indexEvents();saveCache();lastAdded={id:j.id,k:j.ev.k,t};
     }
     sel=A.d;ws=sunday(sel);
+    if(isMonth())view=new Date(sel.getFullYear(),sel.getMonth(),1); // 月表示から入れたときは、登録した日の月を出す
     closeAdd();showUndo(`「${t}」を登録しました${cfg?'':'（サンプル）'}`);
   }catch(err){
     sending=false;render();
@@ -661,8 +664,8 @@ document.addEventListener('click',e=>{
 function touched(){
   wakeUntil=Date.now()+180000;applyNight();
   clearTimeout(idle);
-  // 3分操作がなければ今日に戻る（表示の種類はそのまま）
-  idle=setTimeout(()=>{T=today();if(adding)closeAdd();closeCfm();if(!isHome())refresh(goHome)},180000);
+  // 3分操作がなければ、どのページからも月表示の今月に戻る（12/3。以前は表示の種類はそのまま）
+  idle=setTimeout(()=>{T=today();if(adding)closeAdd();closeCfm();if(mode!==HOME_MODE||!isHome())refresh(()=>{mode=HOME_MODE;goHome()})},180000);
 }
 function say(t){
   clearTimeout(msgTimer);$('msg').textContent=t;
@@ -679,6 +682,8 @@ function step(dir){
     if(sel>addD(ws,13))ws=addD(ws,7);
   }
 }
+// 表示切替（12/3からボタンはなし。月・3週・2週＋詳細を戻すときのために残す）
+const MODES=['m','mL','w3','w2'];
 function nextMode(){
   const nm=MODES[(MODES.indexOf(mode)+1)%MODES.length];
   if(nm==='w3'){ // 月→3週：今月なら今週から、それ以外はその月の1日の週から
@@ -694,18 +699,20 @@ function nextMode(){
 const addStep=dir=>{const d=addD(A.d,dir);if(d<T)return say('今日より前の日には登録できません');A.d=sel=d;ws=sunday(sel);render();renderAdd()};
 $('bPrev').addEventListener('click',()=>{touched();if(adding)return addStep(-1);refresh(()=>step(-1))});
 $('bNext').addEventListener('click',()=>{touched();if(adding)return addStep(1);refresh(()=>step(1))});
-// 2番目のボタン：ふだんは「今日」、1週＋詳細では「戻る」（タップした元のページへ。選んでいた日の月・週を出す）
+// 2番目のボタン：月では「今日」、1週＋詳細では「戻る」（月表示へ。選んでいた日の月を出す）
 $('bToday').addEventListener('click',()=>{touched();
   if(adding)return closeAdd();
   if(mode==='w1')refresh(()=>{mode=backMode;view=new Date(sel.getFullYear(),sel.getMonth(),1);ws=sunday(sel)});
   else refresh(goHome);
 });
-// 3番目のボタン：ふだんは「表示切替」、1週＋詳細では「＋予定を追加」
+// 3番目のボタン：「＋予定を追加」。1週＋詳細では選んでいる日（過去なら今日）、月では今日の日付で入力画面を開く
+// （12/3まで、月などでは「表示切替」だった）
 $('bView').addEventListener('click',()=>{touched();
   if(adding)return submit();
-  if(mode==='w1'){if(!canAdd())say('予定の追加の設定がされていません');else{if(sel<T){sel=T;ws=sunday(T)}openAdd()}return}
-  const nm=MODE_NAME[MODES[(MODES.indexOf(mode)+1)%MODES.length]];refresh(nextMode);say(`表示：${nm}`)});
-// マスをタップ：2週＋詳細・1週＋詳細ではその日を選ぶ。月・月（大）・3週ではその日を選んで1週＋詳細へ
+  if(!canAdd())return say('予定の追加の設定がされていません');
+  if(mode!=='w1'||sel<T){sel=T;ws=sunday(T)}
+  openAdd()});
+// マスをタップ：2週＋詳細・1週＋詳細ではその日を選ぶ。月ではその日を選んで1週＋詳細へ
 $('grid').addEventListener('click',e=>{
   const c=e.target.closest('.c');if(!c)return;
   const d=parseKey(c.dataset.d);touched();
