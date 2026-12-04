@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="カレンダー">
 <title>電子ペーパーカレンダー 試作</title>
+<!-- 版の番号：index.html を直したら、ここと version.json の両方を同じ番号に上げる（自動更新。update.js） -->
+<meta name="epc-version" content="15">
 <style>
 /* VOICE: 家族の壁掛けカレンダー。静かで、離れても読める
    IDEA: 白黒の電子ペーパー端末そのもの（紙面＋物理ボタン）
@@ -157,6 +159,8 @@ body.night{background:#000}
 body.night #wrap,body.night #bar{filter:invert(1) hue-rotate(180deg) brightness(.5)}
 body.night #msg{color:#333}
 #msg{flex:none;color:#bdbdbd;font-size:13px;line-height:20px;height:24px;padding-top:4px;text-align:center}
+#ver{position:fixed;right:8px;bottom:4px;color:#777;font-size:11px;line-height:20px}
+body.night #ver{color:#333}
 /* カラー表示（URLに mono=1 があれば白黒のまま） */
 body.color .mini .sun{background:none;color:var(--red)}
 body.color .mini .sat{text-decoration:none;color:var(--blue)}
@@ -215,6 +219,9 @@ body.color .dh.sat .dn{border-bottom:none;border-radius:6px;color:var(--blue)}
   <button id="bPrev">◀ 前</button><button id="bToday">今日</button><button id="bView">表示切替</button><button id="bNext">次 ▶</button>
 </div>
 <div id="msg">予定とメモはサンプルです（試作版）</div>
+<div id="ver"></div>
+<!-- 自動更新は本体と別のファイル（本体を壊しても、これで直した版に戻れる） -->
+<script src="update.js"></script>
 <script>
 {
 const W=1650,PAD=44,WDH=64,GAP=14;
